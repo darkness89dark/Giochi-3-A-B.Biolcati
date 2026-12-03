@@ -1,0 +1,2874 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>L'Origine della Terra e dell'Universo - Planetario 3D Interattivo</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Fredoka (per i titoli giocosi ed educativi) & Plus Jakarta Sans (per la massima leggibilità) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --font-display: 'Fredoka', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #04060e;
+            color: #f8fafc;
+            font-family: var(--font-body);
+            user-select: none;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: var(--font-display);
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Glassmorphism Space Museum UI */
+        .glass-panel {
+            background: rgba(11, 16, 33, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .glass-pill {
+            background: rgba(17, 25, 48, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-pill:hover {
+            background: rgba(30, 44, 82, 0.9);
+            border-color: rgba(255, 255, 255, 0.35);
+            transform: translateY(-2px);
+        }
+
+        /* Evidenziazione parole chiave come nella scheda didattica */
+        .kw-yellow {
+            color: #fde047;
+            font-weight: 700;
+            background: rgba(250, 204, 21, 0.14);
+            padding: 0 5px;
+            border-radius: 6px;
+        }
+        .kw-cyan {
+            color: #38bdf8;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.14);
+            padding: 0 5px;
+            border-radius: 6px;
+        }
+        .kw-orange {
+            color: #fb923c;
+            font-weight: 700;
+            background: rgba(251, 146, 60, 0.14);
+            padding: 0 5px;
+            border-radius: 6px;
+        }
+
+        /* Etichette 3D fluttuanti (Hotspots) */
+        .hotspot-3d {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: opacity 0.3s ease, transform 0.2s ease;
+        }
+
+        .hotspot-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            background: rgba(10, 15, 30, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            color: #ffffff;
+            font-family: var(--font-display);
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .hotspot-3d:hover .hotspot-badge {
+            transform: scale(1.08);
+            border-color: #fde047;
+            background: rgba(23, 35, 68, 0.96);
+            box-shadow: 0 0 20px rgba(253, 224, 71, 0.45);
+        }
+
+        .hotspot-pulse {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .hotspot-pulse::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            animation: pulseRing 1.8s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.7); opacity: 0.9; }
+            100% { transform: scale(2.1); opacity: 0; }
+        }
+
+        /* Onda sonora animata per la voce narrante */
+        .voice-wave {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            height: 18px;
+        }
+        .voice-bar {
+            width: 3px;
+            height: 5px;
+            background: #38bdf8;
+            border-radius: 3px;
+            transition: height 0.15s ease;
+        }
+        .speaking .voice-bar {
+            animation: soundWave 0.75s infinite ease-in-out alternate;
+        }
+        .speaking .voice-bar:nth-child(2) { animation-delay: 0.15s; background: #818cf8; }
+        .speaking .voice-bar:nth-child(3) { animation-delay: 0.3s; background: #f472b6; }
+        .speaking .voice-bar:nth-child(4) { animation-delay: 0.45s; background: #fbbf24; }
+        .speaking .voice-bar:nth-child(5) { animation-delay: 0.2s; background: #34d399; }
+
+        @keyframes soundWave {
+            0% { height: 4px; }
+            100% { height: 18px; }
+        }
+
+        /* Custom scrollbar elegante per testi lunghi su schermi piccoli */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 4px;
+        }
+
+        /* Layer dedicato ai pop-up flottanti e posizionamento GPU puro via translate3d */
+        #floating-ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .gpu-draggable-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            margin: 0;
+            pointer-events: auto;
+            touch-action: none;
+            will-change: transform;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            transition: opacity 0.25s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .gpu-draggable-panel.is-dragging {
+            transition: none !important;
+            border-color: rgba(253, 224, 71, 0.78) !important;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.88), 0 0 0 2px rgba(253, 224, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+            cursor: grabbing !important;
+            z-index: 70;
+        }
+
+        .gpu-draggable-panel.is-resizing {
+            transition: none !important;
+            border-color: rgba(56, 189, 248, 0.85) !important;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.88), 0 0 0 2px rgba(56, 189, 248, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+            z-index: 70;
+        }
+
+        /* Maniglie d'angolo interattive (area touch generosa 32x32px + arco visivo luminoso) */
+        .resize-corner {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            z-index: 30;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+        }
+
+        .resize-corner::after {
+            content: '';
+            width: 11px;
+            height: 11px;
+            border-color: rgba(186, 230, 253, 0.55);
+            border-style: solid;
+            transition: transform 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+        }
+
+        .resize-corner:hover::after,
+        .resize-corner.active-corner::after {
+            border-color: #fde047;
+            transform: scale(1.22);
+            filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.85));
+        }
+
+        .resize-corner.nw {
+            top: -3px;
+            left: -3px;
+            cursor: nwse-resize;
+        }
+        .resize-corner.nw::after {
+            border-width: 2.5px 0 0 2.5px;
+            border-top-left-radius: 9px;
+            margin: -5px 0 0 -5px;
+        }
+
+        .resize-corner.ne {
+            top: -3px;
+            right: -3px;
+            cursor: nesw-resize;
+        }
+        .resize-corner.ne::after {
+            border-width: 2.5px 2.5px 0 0;
+            border-top-right-radius: 9px;
+            margin: -5px -5px 0 0;
+        }
+
+        .resize-corner.sw {
+            bottom: -3px;
+            left: -3px;
+            cursor: nesw-resize;
+        }
+        .resize-corner.sw::after {
+            border-width: 0 0 2.5px 2.5px;
+            border-bottom-left-radius: 9px;
+            margin: 0 0 -5px -5px;
+        }
+
+        .resize-corner.se {
+            bottom: -3px;
+            right: -3px;
+            cursor: nwse-resize;
+        }
+        .resize-corner.se::after {
+            border-width: 0 2.5px 2.5px 0;
+            border-bottom-right-radius: 9px;
+            margin: 0 -5px -5px 0;
+        }
+
+        .drag-handle-zone {
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .drag-handle-zone:active {
+            cursor: grabbing;
+        }
+
+        @keyframes dragHintPulse {
+            0%, 100% { border-color: rgba(255, 255, 255, 0.14); }
+            50% { border-color: rgba(253, 224, 71, 0.65); box-shadow: 0 0 24px rgba(253, 224, 71, 0.25); }
+        }
+
+        .drag-hint-glow {
+            animation: dragHintPulse 1.6s ease-in-out 2;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Schermata di Benvenuto / Avvio Esperienza (necessaria per sbloccare l'Audio del browser e introdurre il Planetario) -->
+    <div id="welcome-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#03050c]/90 backdrop-blur-xl transition-opacity duration-700">
+        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-9 text-center relative overflow-hidden border border-indigo-400/30">
+            <!-- Decorazione luminosa -->
+            <div class="absolute -top-24 -left-24 w-56 h-56 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-56 h-56 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs sm:text-sm font-semibold mb-4">
+                <span>🪐</span> Planetario Digitale Interattivo 3D
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl font-bold tracking-tight bg-gradient-to-r from-amber-300 via-yellow-200 to-sky-300 bg-clip-text text-transparent mb-3">
+                L'Origine della Terra
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                Esplora in 3D la straordinaria storia del nostro pianeta: dal <strong class="text-amber-300">Big Bang</strong> fino alla nascita degli <strong class="text-sky-300">Oceani</strong>, accompagnato da modelli interattivi esplorabili a 360° e da una guida vocale in italiano.
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mb-7 text-xs text-slate-300">
+                <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">🔄</div>
+                    <div class="font-semibold text-white">Esplora 360°</div>
+                    <div class="text-[11px] text-slate-400">Ruota e zooma</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">🎙️</div>
+                    <div class="font-semibold text-white">Voce Naturale</div>
+                    <div class="text-[11px] text-slate-400">Guida in italiano</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div class="text-xl mb-1">✨</div>
+                    <div class="font-semibold text-white">5 Fasi Storiche</div>
+                    <div class="text-[11px] text-slate-400">Etichette 3D</div>
+                </div>
+            </div>
+
+            <button id="start-experience-btn" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 hover:from-amber-300 hover:to-pink-400 text-slate-950 font-display font-bold text-lg shadow-lg shadow-orange-500/30 transform transition hover:scale-[1.03] active:scale-95 flex items-center justify-center gap-3 mx-auto cursor-pointer">
+                <span>Inizia il Viaggio nello Spazio</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Canvas 3D Fullscreen -->
+    <div id="canvas-container"></div>
+
+    <!-- Layer Etichette 3D Interattive (Hotspots) -->
+    <div id="hotspots-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden opacity-0 transition-opacity duration-700"></div>
+
+    <!-- Header Superiore (nascosto durante l'introduzione iniziale) -->
+    <header id="main-header" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-center justify-between gap-2 pointer-events-none opacity-0 invisible transition-all duration-700">
+        <!-- Titolo Principale -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-display font-bold text-lg shadow-md shrink-0">
+                🌍
+            </div>
+            <div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-300 font-bold">Scheda Interattiva 3D</div>
+                <h1 class="text-sm sm:text-lg font-bold text-white leading-tight">L'Origine della Terra</h1>
+            </div>
+        </div>
+
+        <!-- Controlli Globali (Tour Automatico, Audio Ambientale, Reset Camera) -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Toggle Tour Automatico -->
+            <button id="auto-tour-btn" title="Avanza automaticamente al termine della voce" class="glass-pill rounded-2xl px-3 py-2.5 sm:px-4 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200 cursor-pointer">
+                <span id="auto-tour-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+                <span class="hidden md:inline">Tour Automatico</span>
+                <span class="md:hidden">Auto</span>
+            </button>
+
+            <!-- Toggle Suono Ambientale Spaziale -->
+            <button id="ambient-sound-btn" title="Attiva/Disattiva atmosfera sonora spaziale" class="glass-pill rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200 cursor-pointer">
+                <svg id="ambient-icon-on" class="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+                <svg id="ambient-icon-off" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+                <span class="hidden lg:inline">Atmosfera</span>
+            </button>
+
+            <!-- Centra Telecamera -->
+            <button id="reset-camera-btn" title="Centra inquadratura 3D" class="glass-pill rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-200 cursor-pointer">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span class="hidden sm:inline">Centra 3D</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Layer Dedicato ai Pop-up Flottanti (Posizionati esclusivamente via GPU translate3d) -->
+    <div id="floating-ui-layer">
+        <!-- Pop-up Principale delle Fasi (#story-card - nascosto fino al clic su "Inizia il Viaggio nello Spazio") -->
+        <aside id="story-card" class="gpu-draggable-panel hidden opacity-0 flex flex-col w-[calc(100vw-24px)] max-w-[440px] glass-panel rounded-3xl p-3.5 sm:p-5 overflow-hidden">
+            <!-- 4 Maniglie Angolari per Ridimensionamento Touch & Mouse -->
+            <div class="resize-corner nw" data-resize-corner="nw" data-no-drag aria-label="Ridimensiona da angolo in alto a sinistra"></div>
+            <div class="resize-corner ne" data-resize-corner="ne" data-no-drag aria-label="Ridimensiona da angolo in alto a destra"></div>
+            <div class="resize-corner sw" data-resize-corner="sw" data-no-drag aria-label="Ridimensiona da angolo in basso a sinistra"></div>
+            <div class="resize-corner se" data-resize-corner="se" data-no-drag aria-label="Ridimensiona da angolo in basso a destra"></div>
+
+            <!-- Maniglia Visiva Superiore per Trascinamento Touch & Mouse + Doppio Tocco -->
+            <div id="story-card-handle" class="drag-handle-zone shrink-0 -mx-1.5 -mt-1.5 mb-2.5 px-3 py-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 flex items-center justify-between gap-2 transition-colors" title="Trascina riquadro • Doppio tocco per ripristinare">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-amber-200 tracking-wide">
+                    <span class="text-amber-300 text-sm leading-none">⋮⋮</span>
+                    <span>Trascina o ridimensiona</span>
+                </div>
+
+                <div class="w-9 h-1.5 rounded-full bg-white/30"></div>
+
+                <button id="reset-card-pos-btn" data-no-drag class="hidden px-2.5 py-1 rounded-lg bg-amber-400/25 hover:bg-amber-400/40 border border-amber-300/50 text-[11px] font-bold text-amber-200 transition cursor-pointer" title="Ripristina posizione e dimensioni originali">
+                    Ripristina ↺
+                </button>
+            </div>
+
+            <!-- Intestazione Fase con Badge Colorato -->
+            <div class="shrink-0 flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span id="step-badge" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center font-display font-bold text-base sm:text-lg text-white shadow-md bg-gradient-to-br from-pink-500 to-purple-600 shrink-0">
+                        ✦
+                    </span>
+                    <div class="min-w-0">
+                        <span id="step-subtitle" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-pink-300 block truncate">
+                            L'Origine dell'Universo
+                        </span>
+                        <h2 id="step-title" class="text-base sm:text-xl font-bold text-white leading-tight truncate">
+                            Che cos'è il Big Bang?
+                        </h2>
+                    </div>
+                </div>
+
+                <!-- Pulsante Minimizza/Espandi scheda -->
+                <button id="toggle-card-btn" data-no-drag class="p-2 rounded-xl bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer shrink-0" aria-label="Comprimi o espandi testo" title="Comprimi o espandi scheda">
+                    <svg id="chevron-icon" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Corpo Testo Elastico e Controlli Vocali -->
+            <div id="info-card-body" class="flex-1 min-h-0 flex flex-col justify-between gap-3">
+                <p id="step-description" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 text-slate-200 text-[13px] sm:text-[15px] leading-snug sm:leading-relaxed">
+                    L'origine del nostro pianeta non è ancora certa. La teoria più diffusa è quella del <span class="kw-yellow">BIG BANG</span>. È una grandissima esplosione che, circa <span class="kw-yellow">14 MILIARDI DI ANNI FA</span>, ha creato <span class="kw-cyan">L'UNIVERSO</span>: lo spazio, il tempo, le stelle e le galassie.
+                </p>
+
+                <!-- Azione Interattiva Specifica della Scena -->
+                <div id="scene-action-container" class="shrink-0 flex flex-wrap items-center gap-2">
+                    <!-- Popolato dinamicamente per ogni fase -->
+                </div>
+
+                <!-- Box Controllo Voce Narrante Italiana -->
+                <div id="audio-controls-bar" class="shrink-0 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <!-- Play / Pausa Voce -->
+                        <button id="voice-play-btn" data-no-drag class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-md shadow-sky-500/25 transition transform active:scale-95 cursor-pointer" title="Ascolta / Metti in pausa la spiegazione">
+                            <svg id="play-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <svg id="pause-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                            </svg>
+                        </button>
+
+                        <!-- Riascolta dall'inizio -->
+                        <button id="voice-replay-btn" data-no-drag class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition cursor-pointer" title="Riascolta dall'inizio">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </button>
+
+                        <!-- Indicatore Onda Sonora + Stato -->
+                        <div class="flex flex-col">
+                            <div class="flex items-center gap-2">
+                                <div id="voice-wave-container" class="voice-wave">
+                                    <span class="voice-bar"></span>
+                                    <span class="voice-bar"></span>
+                                    <span class="voice-bar"></span>
+                                    <span class="voice-bar"></span>
+                                    <span class="voice-bar"></span>
+                                </div>
+                                <span id="voice-status-text" class="text-xs font-semibold text-sky-300">Pronto a narrare</span>
+                            </div>
+                            <span id="voice-engine-badge" class="text-[10px] text-slate-400">Guida Vocale Italiana</span>
+                        </div>
+                    </div>
+
+                    <!-- Mute / Unmute Voce -->
+                    <button id="voice-mute-btn" data-no-drag class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition cursor-pointer" title="Attiva / Disattiva voce">
+                        <svg id="vol-on-icon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        </svg>
+                        <svg id="vol-off-icon" class="w-4 h-4 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Popup Approfondimento Hotspot 3D (#hotspot-modal) -->
+        <div id="hotspot-modal" class="gpu-draggable-panel flex flex-col w-[calc(100vw-32px)] max-w-[330px] glass-panel rounded-2xl p-3.5 border border-amber-400/40 overflow-hidden hidden">
+            <!-- 4 Maniglie Angolari per Ridimensionamento Touch & Mouse -->
+            <div class="resize-corner nw" data-resize-corner="nw" data-no-drag aria-label="Ridimensiona dettaglio da angolo in alto a sinistra"></div>
+            <div class="resize-corner ne" data-resize-corner="ne" data-no-drag aria-label="Ridimensiona dettaglio da angolo in alto a destra"></div>
+            <div class="resize-corner sw" data-resize-corner="sw" data-no-drag aria-label="Ridimensiona dettaglio da angolo in basso a sinistra"></div>
+            <div class="resize-corner se" data-resize-corner="se" data-no-drag aria-label="Ridimensiona dettaglio da angolo in basso a destra"></div>
+
+            <div id="hotspot-drag-handle" class="drag-handle-zone shrink-0 -mx-1.5 -mt-1.5 mb-2 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-amber-200 font-bold flex items-center gap-1">
+                    <span class="text-amber-300">⋮⋮</span> Trascina o ridimensiona
+                </span>
+                <div class="w-8 h-1 rounded-full bg-white/30"></div>
+                <button id="close-hotspot-modal" data-no-drag class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer" aria-label="Chiudi approfondimento">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="shrink-0 flex items-center gap-2 mb-1.5">
+                <span id="hotspot-modal-icon" class="text-lg">🔍</span>
+                <h3 id="hotspot-modal-title" class="font-display font-bold text-amber-300 text-base truncate">Dettaglio 3D</h3>
+            </div>
+            <p id="hotspot-modal-text" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        </div>
+    </div>
+
+    <!-- Barra di Navigazione Inferiore delle 5 Fasi (nascosta durante l'introduzione iniziale) -->
+    <nav id="bottom-nav" class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 z-20 flex items-center justify-center pointer-events-none opacity-0 invisible transition-all duration-700">
+        <div class="glass-panel rounded-2xl sm:rounded-3xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-2 max-w-full overflow-x-auto">
+            <!-- Pulsante Indietro -->
+            <button id="prev-step-btn" class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:pointer-events-none text-white flex items-center gap-1 text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span class="hidden sm:inline">Indietro</span>
+            </button>
+
+            <!-- I 5 Step della Scheda Didattica -->
+            <div id="steps-nav-container" class="flex items-center gap-1 sm:gap-1.5">
+                <!-- Generati via JS -->
+            </div>
+
+            <!-- Pulsante Avanti -->
+            <button id="next-step-btn" class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 flex items-center gap-1 text-xs sm:text-sm font-display font-bold shadow-md transition cursor-pointer shrink-0">
+                <span class="hidden sm:inline">Avanti</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        /**
+         * ============================================================================
+         * DATI DIDATTICI DELLE 5 FASI (Fedeli alla scheda illustrata)
+         * ============================================================================
+         */
+        const STAGES = [
+            {
+                id: 0,
+                badge: "✦",
+                badgeBg: "from-pink-500 to-purple-600",
+                accentColor: "#f472b6",
+                shortTitle: "Big Bang",
+                subtitle: "L'Origine dell'Universo",
+                title: "Che cos'è il Big Bang?",
+                htmlDescription: `L'origine del nostro pianeta non è ancora certa. La teoria più diffusa è quella del <span class="kw-yellow">BIG BANG</span>. È una grandissima esplosione che, circa <span class="kw-yellow">14 MILIARDI DI ANNI FA</span>, ha creato <span class="kw-cyan">L'UNIVERSO</span>: lo spazio, il tempo, le stelle e le galassie.`,
+                voiceText: `Che cos'è il Big Bang? L'origine del nostro pianeta non è ancora certa. La teoria più diffusa è quella del Big Bang. È una grandissima esplosione che, circa quattordici miliardi di anni fa, ha creato l'Universo: lo spazio, il tempo, le stelle e le galassie.`,
+                cameraPos: { x: 0, y: 8, z: 28 },
+                cameraTarget: { x: 0, y: 0, z: 0 },
+                hotspots: [
+                    {
+                        id: "bb-core",
+                        label: "Singolarità Primordiale",
+                        color: "#fde047",
+                        icon: "💥",
+                        pos3D: new THREE.Vector3(0, 0, 0),
+                        detail: "Tutta l'energia e la materia dell'Universo erano concentrate in un punto minuscolo e caldissimo prima dell'esplosione."
+                    },
+                    {
+                        id: "bb-galaxies",
+                        label: "Stelle e Galassie",
+                        color: "#c084fc",
+                        icon: "🌌",
+                        pos3D: new THREE.Vector3(9, 5, -4),
+                        detail: "Con l'espansione dello spazio e del tempo si sono formate miliardi di galassie luminose e nuove stelle."
+                    }
+                ]
+            },
+            {
+                id: 1,
+                badge: "1",
+                badgeBg: "from-red-500 to-rose-600",
+                accentColor: "#f87171",
+                shortTitle: "1. Nuvola di Gas",
+                subtitle: "Come si è formata la Terra?",
+                title: "1. La Nuvola di Gas e Polveri",
+                htmlDescription: `Dopo il Big Bang, i gas e le polveri si sono riuniti e hanno formato una grande nuvola, con al centro un grande disco: <span class="kw-yellow">IL SOLE</span>.`,
+                voiceText: `Fase uno: La nuvola di gas e polveri. Dopo il Big Bang, i gas e le polveri si sono riuniti e hanno formato una grande nuvola, con al centro un grande disco: il Sole.`,
+                cameraPos: { x: 0, y: 16, z: 22 },
+                cameraTarget: { x: 0, y: 0, z: 0 },
+                hotspots: [
+                    {
+                        id: "nebula-sun",
+                        label: "Il Proto-Sole",
+                        color: "#fbbf24",
+                        icon: "☀️",
+                        pos3D: new THREE.Vector3(0, 1.5, 0),
+                        detail: "Al centro della nebulosa la gravità ha compattato i gas fino ad accendere una stella giovane e brillante: il nostro Sole."
+                    },
+                    {
+                        id: "nebula-disk",
+                        label: "Disco di Gas e Polveri",
+                        color: "#f472b6",
+                        icon: "🌀",
+                        pos3D: new THREE.Vector3(8.5, 0.5, 3),
+                        detail: "Enormi spirali di polvere cosmica e gas ruotavano velocemente attorno al centro, pronte ad aggregarsi in pianeti."
+                    }
+                ]
+            },
+            {
+                id: 2,
+                badge: "2",
+                badgeBg: "from-blue-500 to-indigo-600",
+                accentColor: "#60a5fa",
+                shortTitle: "2. Sistema Solare",
+                subtitle: "Come si è formata la Terra?",
+                title: "2. Il Sistema Solare",
+                htmlDescription: `La nuvola ha continuato a girare intorno al Sole e ha formato il <span class="kw-yellow">SISTEMA SOLARE</span>, con tanti pianeti, tra cui <span class="kw-cyan">LA TERRA</span> (circa 5 miliardi di anni fa).`,
+                voiceText: `Fase due: Il Sistema Solare. La nuvola ha continuato a girare intorno al Sole e ha formato il Sistema Solare, con tanti pianeti, tra cui la Terra, nata circa cinque miliardi di anni fa.`,
+                cameraPos: { x: 0, y: 18, z: 28 },
+                cameraTarget: { x: 2, y: 0, z: 0 },
+                hotspots: [
+                    {
+                        id: "ss-sun",
+                        label: "Il Sole",
+                        color: "#facc15",
+                        icon: "☀️",
+                        pos3D: new THREE.Vector3(0, 2.8, 0),
+                        detail: "La stella al centro del Sistema Solare: illumina e riscalda tutti i pianeti che le orbitano attorno."
+                    },
+                    {
+                        id: "ss-earth",
+                        label: "La Terra (5 mld anni fa)",
+                        color: "#38bdf8",
+                        icon: "🌍",
+                        dynamicTarget: "earth",
+                        detail: "Il terzo pianeta dal Sole: si è formato circa 5 miliardi di anni fa dall'aggregazione di rocce e polveri cosmiche."
+                    },
+                    {
+                        id: "ss-saturn",
+                        label: "Saturno e i Pianeti",
+                        color: "#fb923c",
+                        icon: "🪐",
+                        dynamicTarget: "saturn",
+                        detail: "Attorno al Sole orbitano otto pianeti principali: Mercurio, Venere, Terra, Marte, Giove, Saturno, Urano e Nettuno."
+                    }
+                ]
+            },
+            {
+                id: 3,
+                badge: "3",
+                badgeBg: "from-emerald-500 to-green-600",
+                accentColor: "#34d399",
+                shortTitle: "3. Terra si Raffredda",
+                subtitle: "Come si è formata la Terra?",
+                title: "3. La Terra si Raffredda",
+                htmlDescription: `All'inizio la Terra era molto calda. Poi iniziò a raffreddarsi e si formò la <span class="kw-yellow">CROSTA TERRESTRE</span>, cioè lo strato più superficiale del pianeta.`,
+                voiceText: `Fase tre: La Terra si raffredda. All'inizio la Terra era molto calda. Poi iniziò a raffreddarsi e si formò la crosta terrestre, cioè lo strato più superficiale del pianeta.`,
+                cameraPos: { x: 7.5, y: 4.5, z: 14.5 },
+                cameraTarget: { x: 0, y: 0, z: 0 },
+                hotspots: [
+                    {
+                        id: "earth-crust",
+                        label: "Crosta Terrestre",
+                        color: "#34d399",
+                        icon: "🪨",
+                        pos3D: new THREE.Vector3(-4.4, 2.8, 2.2),
+                        detail: "È lo strato più esterno e solido della Terra, nato quando la superficie incandescente iniziò finalmente a raffreddarsi."
+                    },
+                    {
+                        id: "earth-magma",
+                        label: "Magma (Lava bollente)",
+                        color: "#fb923c",
+                        icon: "🌋",
+                        pos3D: new THREE.Vector3(2.8, 0.2, 3.2),
+                        detail: "Sotto la crosta terrestre si trova il magma: roccia fusa e lava bollente che risaliva in superficie attraverso grandi vulcani."
+                    }
+                ]
+            },
+            {
+                id: 4,
+                badge: "4",
+                badgeBg: "from-purple-500 to-violet-600",
+                accentColor: "#a78bfa",
+                shortTitle: "4. Acqua e Oceani",
+                subtitle: "Come si è formata la Terra?",
+                title: "4. L'Acqua e gli Oceani",
+                htmlDescription: `Intorno alla Terra si formò vapore acqueo, che con il tempo si trasformò in <span class="kw-cyan">LUNGHE PIOGGE</span>. L'acqua si raccolse in grandi bacini e si formarono <span class="kw-yellow">GLI OCEANI</span>.`,
+                voiceText: `Fase quattro: L'acqua e gli oceani. Intorno alla Terra si formò vapore acqueo, che con il tempo si trasformò in lunghe piogge. L'acqua si raccolse in grandi bacini e si formarono gli oceani.`,
+                cameraPos: { x: 0, y: 4.2, z: 15.5 },
+                cameraTarget: { x: 0, y: 0, z: 0 },
+                hotspots: [
+                    {
+                        id: "ocean-clouds",
+                        label: "Vapore e Lunghe Piogge",
+                        color: "#e2e8f0",
+                        icon: "🌧️",
+                        pos3D: new THREE.Vector3(-3.8, 4.9, 2.5),
+                        detail: "Il vapore acqueo rilasciato dai vulcani formò dense nuvole che scatenarono piogge torrenziali per milioni di anni."
+                    },
+                    {
+                        id: "ocean-water",
+                        label: "Gli Oceani Primordiali",
+                        color: "#38bdf8",
+                        icon: "🌊",
+                        pos3D: new THREE.Vector3(3.5, -1.8, 4.2),
+                        detail: "L'acqua piovana riempì le grandi conche della crosta terrestre, dando origine ai primi immensi oceani."
+                    }
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * MOTORE VOCALE NATURALE IN ITALIANO (Gemini TTS + Caching + Web Speech Fallback)
+         * ============================================================================
+         */
+        class ItalianNarrator {
+            constructor() {
+                this.audioCache = new Map(); // Cache URL WAV per riascolto istantaneo
+                this.currentAudio = null;
+                this.isMuted = false;
+                this.isPlaying = false;
+                this.onEndCallback = null;
+                this.onStateChange = null;
+                this.utterance = null;
+                this.bestItalianVoice = null;
+
+                // Pre-carica le voci di sistema come fallback immediato
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        // Cerca le voci italiane più naturali (Google, Microsoft Natural, Alice, Federica, Elsa)
+                        const itVoices = voices.filter(v => v.lang.toLowerCase().startsWith('it'));
+                        this.bestItalianVoice =
+                            itVoices.find(v => /natural|neural|google|federica|elsa|alice|isabella|silvia/i.test(v.name)) ||
+                            itVoices[0] ||
+                            null;
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            setState(playing, statusText, engineLabel) {
+                this.isPlaying = playing;
+                if (this.onStateChange) {
+                    this.onStateChange({ playing, statusText, engineLabel });
+                }
+            }
+
+            stop() {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio.currentTime = 0;
+                    this.currentAudio = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                this.setState(false, this.isMuted ? 'Audio disattivato' : 'In pausa');
+            }
+
+            togglePause() {
+                if (this.currentAudio) {
+                    if (this.currentAudio.paused) {
+                        this.currentAudio.play();
+                        this.setState(true, 'Narrazione in corso...', 'Voce Naturale AI');
+                    } else {
+                        this.currentAudio.pause();
+                        this.setState(false, 'In pausa', 'Voce Naturale AI');
+                    }
+                    return;
+                }
+                if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+                    if (window.speechSynthesis.paused) {
+                        window.speechSynthesis.resume();
+                        this.setState(true, 'Narrazione in corso...', 'Voce Italiana');
+                    } else {
+                        window.speechSynthesis.pause();
+                        this.setState(false, 'In pausa', 'Voce Italiana');
+                    }
+                }
+            }
+
+            setMuted(muted) {
+                this.isMuted = muted;
+                if (muted) {
+                    this.stop();
+                }
+            }
+
+            // Converte PCM16 base64 restituito da Gemini TTS in Blob WAV riproducibile
+            pcmBase64ToWavUrl(base64Data, sampleRate = 24000) {
+                const binaryString = atob(base64Data);
+                const len = binaryString.length;
+                const pcmBytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    pcmBytes[i] = binaryString.charCodeAt(i);
+                }
+
+                const wavHeader = new ArrayBuffer(44);
+                const view = new DataView(wavHeader);
+                const writeString = (offset, str) => {
+                    for (let i = 0; i < str.length; i++) {
+                        view.setUint8(offset + i, str.charCodeAt(i));
+                    }
+                };
+
+                const numChannels = 1;
+                const bitsPerSample = 16;
+                const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+                const blockAlign = numChannels * (bitsPerSample / 8);
+
+                writeString(0, 'RIFF');
+                view.setUint32(4, 36 + pcmBytes.length, true);
+                writeString(8, 'WAVE');
+                writeString(12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true);
+                view.setUint16(22, numChannels, true);
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, byteRate, true);
+                view.setUint16(32, blockAlign, true);
+                view.setUint16(34, bitsPerSample, true);
+                writeString(36, 'data');
+                view.setUint32(40, pcmBytes.length, true);
+
+                const wavBlob = new Blob([wavHeader, pcmBytes], { type: 'audio/wav' });
+                return URL.createObjectURL(wavBlob);
+            }
+
+            // Chiamata con retry esponenziale a Gemini 2.5 Flash TTS per voce italiana caldissima e fluida
+            async fetchGeminiTTS(text) {
+                if (this.audioCache.has(text)) {
+                    return this.audioCache.get(text);
+                }
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Leggi ad alta voce in italiano in modo estremamente fluido, naturale, caldo ed espressivo, senza alcun tono robotico, come una brava narratrice di un documentario scientifico per ragazzi: ${text}`
+                        }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: "Aoede" }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+
+                const delays = [800, 1600, 3200];
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const result = await response.json();
+                        const part = result?.candidates?.[0]?.content?.parts?.[0];
+                        const audioData = part?.inlineData?.data;
+                        const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                        if (audioData) {
+                            const rateMatch = mimeType.match(/rate=(\d+)/);
+                            const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                            const wavUrl = this.pcmBase64ToWavUrl(audioData, sampleRate);
+                            this.audioCache.set(text, wavUrl);
+                            return wavUrl;
+                        }
+                        break;
+                    } catch (err) {
+                        if (attempt < delays.length) {
+                            await new Promise(r => setTimeout(r, delays[attempt]));
+                        }
+                    }
+                }
+                return null;
+            }
+
+            async speak(text, onEnd = null) {
+                this.stop();
+                this.onEndCallback = onEnd;
+
+                if (this.isMuted) {
+                    this.setState(false, 'Voce disattivata', 'Muto');
+                    return;
+                }
+
+                this.setState(false, 'Preparazione voce...', 'Gemini TTS Italiano');
+
+                // 1. Prova Gemini Natural TTS
+                const wavUrl = await this.fetchGeminiTTS(text);
+                if (this.isMuted) return;
+
+                if (wavUrl) {
+                    const audio = new Audio(wavUrl);
+                    this.currentAudio = audio;
+                    audio.onplay = () => {
+                        this.setState(true, 'Narrazione in corso...', 'Voce Naturale AI');
+                    };
+                    audio.onended = () => {
+                        this.currentAudio = null;
+                        this.setState(false, 'Completato', 'Voce Naturale AI');
+                        if (this.onEndCallback) this.onEndCallback();
+                    };
+                    audio.onerror = () => {
+                        this.speakWithWebSpeech(text, onEnd);
+                    };
+                    try {
+                        await audio.play();
+                        return;
+                    } catch (e) {
+                        // Fallback se autoplay bloccato
+                    }
+                }
+
+                // 2. Fallback fluido con Web Speech API italiana
+                this.speakWithWebSpeech(text, onEnd);
+            }
+
+            speakWithWebSpeech(text, onEnd) {
+                if (!('speechSynthesis' in window)) {
+                    this.setState(false, 'Audio non supportato', 'Testo');
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'it-IT';
+                if (this.bestItalianVoice) {
+                    utter.voice = this.bestItalianVoice;
+                }
+                utter.rate = 0.98;
+                utter.pitch = 1.02;
+
+                utter.onstart = () => {
+                    this.setState(true, 'Narrazione in corso...', 'Voce Italiana');
+                };
+                utter.onend = () => {
+                    this.setState(false, 'Completato', 'Voce Italiana');
+                    if (onEnd) onEnd();
+                };
+                utter.onerror = () => {
+                    this.setState(false, 'Pronto', 'Voce Italiana');
+                };
+
+                this.utterance = utter;
+                window.speechSynthesis.speak(utter);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * SINTETIZZATORE ATMOSFERA SPAZIALE (Web Audio API - Zero URL esterni)
+         * ============================================================================
+         */
+        class SpaceAmbientAudio {
+            constructor() {
+                this.ctx = null;
+                this.isActive = false;
+                this.masterGain = null;
+            }
+
+            toggle() {
+                if (this.isActive) {
+                    this.stop();
+                } else {
+                    this.start();
+                }
+                return this.isActive;
+            }
+
+            start() {
+                if (this.isActive) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+
+                if (!this.ctx) {
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.001;
+                    this.masterGain.connect(this.ctx.destination);
+
+                    // Crea un tappeto armonico spaziale caldo e rilassante (accordo Do maggiore9 etereo)
+                    const freqs = [65.41, 130.81, 196.00, 246.94, 293.66];
+                    freqs.forEach((f, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const oscGain = this.ctx.createGain();
+                        const filter = this.ctx.createBiquadFilter();
+
+                        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                        osc.frequency.value = f;
+
+                        filter.type = 'lowpass';
+                        filter.frequency.value = 380;
+
+                        oscGain.gain.value = idx === 0 ? 0.16 : 0.045;
+
+                        osc.connect(filter);
+                        filter.connect(oscGain);
+                        oscGain.connect(this.masterGain);
+                        osc.start();
+                    });
+                }
+
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+
+                this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+                this.masterGain.gain.exponentialRampToValueAtTime(0.18, this.ctx.currentTime + 1.5);
+                this.isActive = true;
+            }
+
+            stop() {
+                if (!this.isActive || !this.ctx) return;
+                this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+                this.masterGain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.8);
+                this.isActive = false;
+            }
+
+            // Suono sintetizzato dell'esplosione Big Bang
+            playBigBangBoom() {
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 1.8);
+
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 2.3);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MOTORE 3D INTERATTIVO (Three.js + Modelli Procedurali Ricchi)
+         * ============================================================================
+         */
+        let scene, camera, renderer, controls;
+        let starfield;
+        let stageGroups = [];
+        let currentStageIndex = 0;
+        let clock = new THREE.Clock();
+
+        // Variabili animazione telecamera
+        let targetCamPos = new THREE.Vector3(0, 8, 28);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+        let isCameraTransitioning = false;
+
+        // Riferimenti oggetti specifici per le animazioni delle 5 scene
+        let bigBangState = {
+            time: 0,
+            particles: null,
+            velocities: [],
+            shockwave1: null,
+            shockwave2: null,
+            coreMesh: null,
+            galaxies: []
+        };
+
+        let nebulaState = {
+            group: null,
+            particles: null,
+            sunCore: null,
+            sunHalo: null
+        };
+
+        let solarSystemState = {
+            group: null,
+            planets: [],
+            earthMesh: null,
+            saturnMesh: null,
+            speedMultiplier: 1.0
+        };
+
+        let coolingEarthState = {
+            group: null,
+            magmaShell: null,
+            crustShell: null,
+            volcanoParticles: null,
+            lavaGlow: null
+        };
+
+        let oceanEarthState = {
+            group: null,
+            cloudsGroup: null,
+            rainParticles: null,
+            rainVelocities: [],
+            oceanSphere: null,
+            waterLevel: 0.96, // Sale da 0.94 a 1.015 riempiendo i bacini!
+            isRaining: true
+        };
+
+        // Helper per creare texture procedurali morbide (particelle, bagliori, pianeti)
+        function createGlowTexture(color1, color2, size = 128) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+            grad.addColorStop(0, color1);
+            grad.addColorStop(0.4, color2);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Texture procedurale per la Terra giovane con continenti e bacini
+        function createEarthTexture(mode = 'oceans') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            if (mode === 'molten') {
+                ctx.fillStyle = '#291d18';
+                ctx.fillRect(0, 0, 512, 256);
+                // Crepe di lava incandescente
+                for (let i = 0; i < 90; i++) {
+                    ctx.strokeStyle = i % 2 === 0 ? '#ff5500' : '#ffaa00';
+                    ctx.lineWidth = Math.random() * 3 + 1;
+                    ctx.beginPath();
+                    let x = Math.random() * 512;
+                    let y = Math.random() * 256;
+                    ctx.moveTo(x, y);
+                    for (let j = 0; j < 5; j++) {
+                        x += (Math.random() - 0.5) * 60;
+                        y += (Math.random() - 0.5) * 60;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+            } else {
+                // Bacini oceanici blu profondo e terre emerse verde/ocra
+                ctx.fillStyle = '#0284c7';
+                ctx.fillRect(0, 0, 512, 256);
+
+                // Sfumature oceano
+                for (let i = 0; i < 40; i++) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+                    ctx.beginPath();
+                    ctx.arc(Math.random() * 512, Math.random() * 256, Math.random() * 45 + 15, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Continenti primordiali
+                const continents = [
+                    { x: 130, y: 95, r: 48 },
+                    { x: 165, y: 155, r: 36 },
+                    { x: 290, y: 85, r: 52 },
+                    { x: 320, y: 145, r: 40 },
+                    { x: 420, y: 165, r: 32 },
+                    { x: 75, y: 170, r: 28 }
+                ];
+                continents.forEach(c => {
+                    ctx.fillStyle = '#15803d';
+                    ctx.beginPath();
+                    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#65a30d';
+                    ctx.beginPath();
+                    ctx.arc(c.x + 8, c.y - 6, c.r * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            return tex;
+        }
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x04060e, 0.008);
+
+            camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 28);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // Controlli interattivi OrbitControls (Mouse & Touch)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.rotateSpeed = 0.75;
+            controls.zoomSpeed = 0.85;
+            controls.minDistance = 6;
+            controls.maxDistance = 55;
+            controls.enablePan = false;
+
+            // Interrompi la transizione automatica se l'utente ruota manualmente
+            controls.addEventListener('start', () => {
+                isCameraTransitioning = false;
+            });
+
+            // Luci globali
+            const ambientLight = new THREE.AmbientLight(0x404b69, 1.3);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+            dirLight.position.set(15, 20, 15);
+            scene.add(dirLight);
+
+            // Sfondo stellato profondo condiviso
+            createStarfield();
+
+            // Costruisci le 5 scene 3D
+            buildStage0_BigBang();
+            buildStage1_GasNebula();
+            buildStage2_SolarSystem();
+            buildStage3_CoolingEarth();
+            buildStage4_WaterOceans();
+
+            // Mostra solo la prima scena
+            setActiveStageScene(0, false);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createStarfield() {
+            const starCount = 2600;
+            const geo = new THREE.BufferGeometry();
+            const positions = new Float32Array(starCount * 3);
+            const colors = new Float32Array(starCount * 3);
+            const palette = [
+                new THREE.Color('#ffffff'),
+                new THREE.Color('#bae6fd'),
+                new THREE.Color('#fde68a'),
+                new THREE.Color('#e9d5ff')
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                const r = 65 + Math.random() * 140;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = r * Math.cos(phi);
+
+                const col = palette[Math.floor(Math.random() * palette.length)];
+                colors[i * 3] = col.r;
+                colors[i * 3 + 1] = col.g;
+                colors[i * 3 + 2] = col.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.65,
+                map: createGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.25)'),
+                vertexColors: true,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            starfield = new THREE.Points(geo, mat);
+            scene.add(starfield);
+        }
+
+        /**
+         * SCENA 0: IL BIG BANG
+         */
+        function buildStage0_BigBang() {
+            const group = new THREE.Group();
+            scene.add(group);
+            stageGroups[0] = group;
+
+            // Nucleo luminoso della singolarità
+            const coreGeo = new THREE.SphereGeometry(1.1, 32, 32);
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            group.add(coreMesh);
+            bigBangState.coreMesh = coreMesh;
+
+            // Alone dorato/arancio
+            const spriteMat = new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(255,255,230,1)', 'rgba(251,146,60,0.45)', 256),
+                blending: THREE.AdditiveBlending,
+                transparent: true
+            });
+            const halo = new THREE.Sprite(spriteMat);
+            halo.scale.set(11, 11, 1);
+            coreMesh.add(halo);
+
+            // Due onde d'urto sferiche cosmiche
+            const waveGeo = new THREE.SphereGeometry(1, 36, 36);
+            const waveMat1 = new THREE.MeshBasicMaterial({
+                color: 0xfde047,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.45
+            });
+            const shockwave1 = new THREE.Mesh(waveGeo, waveMat1);
+            group.add(shockwave1);
+            bigBangState.shockwave1 = shockwave1;
+
+            const waveMat2 = new THREE.MeshBasicMaterial({
+                color: 0xc084fc,
+                transparent: true,
+                opacity: 0.25,
+                side: THREE.DoubleSide
+            });
+            const shockwave2 = new THREE.Mesh(waveGeo, waveMat2);
+            group.add(shockwave2);
+            bigBangState.shockwave2 = shockwave2;
+
+            // Migliaia di particelle esplosive di materia ed energia
+            const count = 3200;
+            const pGeo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const cols = new Float32Array(count * 3);
+            bigBangState.velocities = [];
+
+            const colorsList = [
+                new THREE.Color('#fef08a'),
+                new THREE.Color('#fb923c'),
+                new THREE.Color('#f472b6'),
+                new THREE.Color('#a855f7'),
+                new THREE.Color('#38bdf8')
+            ];
+
+            for (let i = 0; i < count; i++) {
+                pos[i * 3] = 0;
+                pos[i * 3 + 1] = 0;
+                pos[i * 3 + 2] = 0;
+
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const speed = 2.5 + Math.pow(Math.random(), 0.7) * 14;
+
+                bigBangState.velocities.push({
+                    vx: Math.sin(phi) * Math.cos(theta) * speed,
+                    vy: Math.sin(phi) * Math.sin(theta) * speed,
+                    vz: Math.cos(phi) * speed
+                });
+
+                const c = colorsList[Math.floor(Math.random() * colorsList.length)];
+                cols[i * 3] = c.r;
+                cols[i * 3 + 1] = c.g;
+                cols[i * 3 + 2] = c.b;
+            }
+
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            pGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+
+            const pMat = new THREE.PointsMaterial({
+                size: 0.55,
+                map: createGlowTexture('rgba(255,255,255,1)', 'rgba(255,200,120,0.3)'),
+                vertexColors: true,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            const particles = new THREE.Points(pGeo, pMat);
+            group.add(particles);
+            bigBangState.particles = particles;
+
+            // Mini galassie a spirale che emergono nello spazio
+            const galaxyPositions = [
+                new THREE.Vector3(9, 5, -4),
+                new THREE.Vector3(-10, -4, -6),
+                new THREE.Vector3(7, -6, 5),
+                new THREE.Vector3(-8, 6, 4)
+            ];
+            galaxyPositions.forEach((gPos, idx) => {
+                const gal = createMiniSpiralGalaxy(idx % 2 === 0 ? '#38bdf8' : '#e879f9');
+                gal.position.copy(gPos);
+                gal.rotation.set(Math.random(), Math.random(), Math.random());
+                group.add(gal);
+                bigBangState.galaxies.push(gal);
+            });
+        }
+
+        function createMiniSpiralGalaxy(tintHex) {
+            const count = 260;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const r = (i / count) * 2.6;
+                const angle = r * 3.5 + (i % 2) * Math.PI;
+                pos[i * 3] = Math.cos(angle) * r + (Math.random() - 0.5) * 0.25;
+                pos[i * 3 + 1] = (Math.random() - 0.5) * 0.15;
+                pos[i * 3 + 2] = Math.sin(angle) * r + (Math.random() - 0.5) * 0.25;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({
+                color: tintHex,
+                size: 0.28,
+                map: createGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.2)'),
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            return new THREE.Points(geo, mat);
+        }
+
+        function triggerBigBangReset() {
+            bigBangState.time = 0;
+            if (bigBangState.particles) {
+                const arr = bigBangState.particles.geometry.attributes.position.array;
+                arr.fill(0);
+                bigBangState.particles.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+
+        /**
+         * SCENA 1: LA NUVOLA DI GAS E POLVERI
+         */
+        function buildStage1_GasNebula() {
+            const group = new THREE.Group();
+            scene.add(group);
+            stageGroups[1] = group;
+            nebulaState.group = group;
+
+            // Proto-Sole luminoso al centro
+            const sunGeo = new THREE.SphereGeometry(2.1, 32, 32);
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const sunCore = new THREE.Mesh(sunGeo, sunMat);
+            group.add(sunCore);
+            nebulaState.sunCore = sunCore;
+
+            const haloMat = new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(255,245,180,1)', 'rgba(249,115,22,0.55)', 256),
+                blending: THREE.AdditiveBlending,
+                transparent: true
+            });
+            const sunHalo = new THREE.Sprite(haloMat);
+            sunHalo.scale.set(13, 13, 1);
+            sunCore.add(sunHalo);
+            nebulaState.sunHalo = sunHalo;
+
+            // Grande Spirale di Gas e Polveri (come nell'illustrazione 1)
+            const count = 4500;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const cols = new Float32Array(count * 3);
+
+            const innerCol = new THREE.Color('#fde047');
+            const midCol = new THREE.Color('#f97316');
+            const outerPurple = new THREE.Color('#c026d3');
+            const outerBlue = new THREE.Color('#2563eb');
+
+            for (let i = 0; i < count; i++) {
+                const radius = 2.2 + Math.pow(Math.random(), 0.85) * 12.5;
+                const branches = 3;
+                const branchAngle = ((i % branches) / branches) * Math.PI * 2;
+                const spinAngle = radius * 0.68;
+
+                const randomX = Math.pow(Math.random(), 2.2) * (Math.random() < 0.5 ? 1 : -1) * 1.4;
+                const randomY = Math.pow(Math.random(), 2.5) * (Math.random() < 0.5 ? 1 : -1) * (1.6 / (radius * 0.25 + 0.5));
+                const randomZ = Math.pow(Math.random(), 2.2) * (Math.random() < 0.5 ? 1 : -1) * 1.4;
+
+                pos[i * 3] = Math.cos(branchAngle + spinAngle) * radius + randomX;
+                pos[i * 3 + 1] = randomY;
+                pos[i * 3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
+
+                const mixedColor = innerCol.clone();
+                if (radius < 6) {
+                    mixedColor.lerp(midCol, (radius - 2.2) / 3.8);
+                } else {
+                    const targetCol = i % 2 === 0 ? outerPurple : outerBlue;
+                    mixedColor.copy(midCol).lerp(targetCol, Math.min(1, (radius - 6) / 8.5));
+                }
+
+                cols[i * 3] = mixedColor.r;
+                cols[i * 3 + 1] = mixedColor.g;
+                cols[i * 3 + 2] = mixedColor.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.62,
+                map: createGlowTexture('rgba(255,255,255,0.95)', 'rgba(255,255,255,0.2)'),
+                vertexColors: true,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            const particles = new THREE.Points(geo, mat);
+            particles.rotation.x = 0.25;
+            group.add(particles);
+            nebulaState.particles = particles;
+        }
+
+        /**
+         * SCENA 2: IL SISTEMA SOLARE
+         */
+        function buildStage2_SolarSystem() {
+            const group = new THREE.Group();
+            scene.add(group);
+            stageGroups[2] = group;
+            solarSystemState.group = group;
+
+            // Sole centrale brillante
+            const sunGeo = new THREE.SphereGeometry(2.6, 36, 36);
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const sun = new THREE.Mesh(sunGeo, sunMat);
+            group.add(sun);
+
+            const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(254,240,138,1)', 'rgba(249,115,22,0.5)', 256),
+                blending: THREE.AdditiveBlending,
+                transparent: true
+            }));
+            sunGlow.scale.set(14, 14, 1);
+            sun.add(sunGlow);
+
+            const sunLight = new THREE.PointLight(0xfffbeb, 2.2, 60);
+            group.add(sunLight);
+
+            // Definizione dei pianeti del Sistema Solare
+            const planetDefs = [
+                { name: "Mercurio", dist: 4.3, radius: 0.32, color: 0x9ca3af, speed: 1.6, angle: 0.4 },
+                { name: "Venere", dist: 5.8, radius: 0.52, color: 0xfbbf24, speed: 1.2, angle: 2.1 },
+                { name: "Terra", dist: 7.8, radius: 0.62, color: 0x38bdf8, speed: 0.95, angle: 0.9, isEarth: true },
+                { name: "Marte", dist: 9.8, radius: 0.44, color: 0xef4444, speed: 0.78, angle: 4.2 },
+                { name: "Giove", dist: 12.6, radius: 1.15, color: 0xfdba74, speed: 0.5, angle: 1.5 },
+                { name: "Saturno", dist: 15.8, radius: 0.95, color: 0xfde047, speed: 0.38, angle: 3.4, hasRings: true },
+                { name: "Urano", dist: 18.6, radius: 0.7, color: 0x67e8f9, speed: 0.28, angle: 5.1 },
+                { name: "Nettuno", dist: 21.2, radius: 0.68, color: 0x3b82f6, speed: 0.22, angle: 2.7 }
+            ];
+
+            planetDefs.forEach(p => {
+                // Anello orbita 3D visibile
+                const orbitGeo = new THREE.RingGeometry(p.dist - 0.04, p.dist + 0.04, 96);
+                const orbitMat = new THREE.MeshBasicMaterial({
+                    color: p.isEarth ? 0x38bdf8 : 0x64748b,
+                    transparent: true,
+                    opacity: p.isEarth ? 0.65 : 0.28,
+                    side: THREE.DoubleSide
+                });
+                const orbitRing = new THREE.Mesh(orbitGeo, orbitMat);
+                orbitRing.rotation.x = Math.PI / 2;
+                group.add(orbitRing);
+
+                // Pivot orbitale
+                const pivot = new THREE.Group();
+                pivot.rotation.y = p.angle;
+                group.add(pivot);
+
+                // Mesh pianeta
+                const geo = new THREE.SphereGeometry(p.radius, 28, 28);
+                const mat = p.isEarth
+                    ? new THREE.MeshStandardMaterial({ map: createEarthTexture('oceans'), roughness: 0.45 })
+                    : new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.65 });
+
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(p.dist, 0, 0);
+                pivot.add(mesh);
+
+                if (p.isEarth) {
+                    solarSystemState.earthMesh = mesh;
+                    // Luna attorno alla Terra
+                    const moonPivot = new THREE.Group();
+                    mesh.add(moonPivot);
+                    const moon = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.16, 16, 16),
+                        new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+                    );
+                    moon.position.set(1.05, 0.15, 0);
+                    moonPivot.add(moon);
+                    p.moonPivot = moonPivot;
+                }
+
+                if (p.hasRings) {
+                    solarSystemState.saturnMesh = mesh;
+                    const ringGeo = new THREE.RingGeometry(p.radius * 1.35, p.radius * 2.25, 48);
+                    const ringMat = new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        transparent: true,
+                        opacity: 0.72,
+                        side: THREE.DoubleSide
+                    });
+                    const saturnRing = new THREE.Mesh(ringGeo, ringMat);
+                    saturnRing.rotation.x = Math.PI / 2.3;
+                    mesh.add(saturnRing);
+                }
+
+                solarSystemState.planets.push({ ...p, pivot, mesh });
+            });
+        }
+
+        /**
+         * SCENA 3: LA TERRA SI RAFFREDDA (Modello in sezione 3D: Crosta Terrestre + Magma)
+         */
+        function buildStage3_CoolingEarth() {
+            const group = new THREE.Group();
+            scene.add(group);
+            stageGroups[3] = group;
+            coolingEarthState.group = group;
+
+            const radius = 4.6;
+
+            // 1. Nucleo interno caldissimo (giallo-bianco)
+            const innerCore = new THREE.Mesh(
+                new THREE.SphereGeometry(1.5, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            group.add(innerCore);
+
+            // 2. Strato di Magma / Lava bollente (sfera completa arancio-rosso incandescente)
+            const magmaGeo = new THREE.SphereGeometry(radius * 0.94, 40, 40);
+            const magmaMat = new THREE.MeshStandardMaterial({
+                color: 0xea580c,
+                emissive: 0xdc2626,
+                emissiveIntensity: 0.85,
+                roughness: 0.4
+            });
+            const magmaShell = new THREE.Mesh(magmaGeo, magmaMat);
+            group.add(magmaShell);
+            coolingEarthState.magmaShell = magmaShell;
+
+            // 3. Crosta Terrestre esterna con sezione aperta (cutaway 3/4 per mostrare l'interno come nel disegno!)
+            const crustGeo = new THREE.SphereGeometry(
+                radius,
+                48,
+                48,
+                Math.PI * 0.35,      // phiStart
+                Math.PI * 1.52       // phiLength (lascia uno spicchio aperto sul davanti-destra)
+            );
+            const crustMat = new THREE.MeshStandardMaterial({
+                map: createEarthTexture('molten'),
+                roughness: 0.82,
+                metalness: 0.1,
+                side: THREE.DoubleSide
+            });
+            const crustShell = new THREE.Mesh(crustGeo, crustMat);
+            group.add(crustShell);
+            coolingEarthState.crustShell = crustShell;
+
+            // Pareti della sezione (spessore della crosta terrestre)
+            const wallGeo = new THREE.RingGeometry(1.5, radius, 36);
+            const wallMat = new THREE.MeshBasicMaterial({
+                color: 0xf97316,
+                side: THREE.DoubleSide
+            });
+            const wall1 = new THREE.Mesh(wallGeo, wallMat);
+            wall1.rotation.y = Math.PI * 0.35 + Math.PI / 2;
+            group.add(wall1);
+
+            const wall2 = new THREE.Mesh(wallGeo, wallMat);
+            wall2.rotation.y = Math.PI * (0.35 + 1.52) + Math.PI / 2;
+            group.add(wall2);
+
+            // 4. Cono vulcanico in eruzione sulla crosta superiore
+            const volcanoGeo = new THREE.ConeGeometry(0.85, 1.3, 20);
+            const volcanoMat = new THREE.MeshStandardMaterial({ color: 0x3f2e26, roughness: 0.9 });
+            const volcano = new THREE.Mesh(volcanoGeo, volcanoMat);
+            volcano.position.set(-1.6, radius * 0.88, 1.5);
+            volcano.rotation.z = 0.35;
+            volcano.rotation.x = 0.3;
+            group.add(volcano);
+
+            // Particelle di lapilli e fumo vulcanico
+            const pCount = 180;
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount; i++) {
+                pPos[i * 3] = -1.6 + (Math.random() - 0.5) * 1.4;
+                pPos[i * 3 + 1] = radius + Math.random() * 2.5;
+                pPos[i * 3 + 2] = 1.5 + (Math.random() - 0.5) * 1.4;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            const pMat = new THREE.PointsMaterial({
+                color: 0xfb923c,
+                size: 0.35,
+                map: createGlowTexture('rgba(255,230,150,1)', 'rgba(234,88,12,0.3)'),
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const volcanoParticles = new THREE.Points(pGeo, pMat);
+            group.add(volcanoParticles);
+            coolingEarthState.volcanoParticles = volcanoParticles;
+
+            // Luce calda emanata dal magma
+            const lavaGlow = new THREE.PointLight(0xff6b00, 2.5, 25);
+            lavaGlow.position.set(3, 0, 4);
+            group.add(lavaGlow);
+            coolingEarthState.lavaGlow = lavaGlow;
+        }
+
+        /**
+         * SCENA 4: L'ACQUA E GLI OCEANI
+         */
+        function buildStage4_WaterOceans() {
+            const group = new THREE.Group();
+            scene.add(group);
+            stageGroups[4] = group;
+            oceanEarthState.group = group;
+
+            const radius = 4.3;
+
+            // 1. Pianeta Terra con bacini e continenti
+            const earthGeo = new THREE.SphereGeometry(radius, 48, 48);
+            const earthMat = new THREE.MeshStandardMaterial({
+                map: createEarthTexture('oceans'),
+                roughness: 0.4,
+                metalness: 0.08
+            });
+            const earth = new THREE.Mesh(earthGeo, earthMat);
+            group.add(earth);
+
+            // 2. Sfera dell'Oceano traslucida e brillante che sale riempiendo i bacini
+            const oceanGeo = new THREE.SphereGeometry(radius * 1.008, 48, 48);
+            const oceanMat = new THREE.MeshPhysicalMaterial({
+                color: 0x0ea5e9,
+                transparent: true,
+                opacity: 0.52,
+                roughness: 0.15,
+                metalness: 0.1,
+                clearcoat: 0.8
+            });
+            const oceanSphere = new THREE.Mesh(oceanGeo, oceanMat);
+            group.add(oceanSphere);
+            oceanEarthState.oceanSphere = oceanSphere;
+
+            // 3. Atmosfera azzurra luminosa
+            const atmoSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(56,189,248,0.45)', 'rgba(14,165,233,0.12)', 256),
+                blending: THREE.AdditiveBlending,
+                transparent: true
+            }));
+            atmoSprite.scale.set(11.8, 11.8, 1);
+            group.add(atmoSprite);
+
+            // 4. Nuvole 3D soffici di vapore acqueo attorno alla Terra
+            const cloudsGroup = new THREE.Group();
+            group.add(cloudsGroup);
+            oceanEarthState.cloudsGroup = cloudsGroup;
+
+            const cloudMat = new THREE.MeshStandardMaterial({
+                color: 0xf1f5f9,
+                roughness: 0.9,
+                transparent: true,
+                opacity: 0.92
+            });
+
+            for (let c = 0; c < 14; c++) {
+                const cloudCluster = new THREE.Group();
+                const angle = (c / 14) * Math.PI * 2;
+                const yOffset = (Math.random() - 0.3) * 3.8;
+                const dist = radius + 1.35 + Math.random() * 0.5;
+
+                cloudCluster.position.set(
+                    Math.cos(angle) * dist,
+                    yOffset,
+                    Math.sin(angle) * dist
+                );
+                cloudCluster.lookAt(0, 0, 0);
+
+                // Puff della nuvola
+                for (let p = 0; p < 4; p++) {
+                    const puff = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.45 + Math.random() * 0.35, 16, 16),
+                        cloudMat
+                    );
+                    puff.position.set((p - 1.5) * 0.45, (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.3);
+                    cloudCluster.add(puff);
+                }
+                cloudsGroup.add(cloudCluster);
+            }
+
+            // 5. Particelle di Lunghe Piogge 3D che cadono verso la Terra
+            const rainCount = 950;
+            const rainGeo = new THREE.BufferGeometry();
+            const rainPos = new Float32Array(rainCount * 3);
+            oceanEarthState.rainVelocities = [];
+
+            for (let i = 0; i < rainCount; i++) {
+                const r = radius + 0.1 + Math.random() * 1.9;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+
+                rainPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                rainPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                rainPos[i * 3 + 2] = r * Math.cos(phi);
+
+                oceanEarthState.rainVelocities.push(1.8 + Math.random() * 1.4);
+            }
+
+            rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+            const rainMat = new THREE.PointsMaterial({
+                color: 0x7dd3fc,
+                size: 0.26,
+                map: createGlowTexture('rgba(224,242,254,1)', 'rgba(56,189,248,0.4)'),
+                transparent: true,
+                opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const rainParticles = new THREE.Points(rainGeo, rainMat);
+            group.add(rainParticles);
+            oceanEarthState.rainParticles = rainParticles;
+        }
+
+        /**
+         * ============================================================================
+         * GESTIONE CAMBIO FASE, HOTSPOTS 3D E INTERFACCIA
+         * ============================================================================
+         */
+        const narrator = new ItalianNarrator();
+        const ambientAudio = new SpaceAmbientAudio();
+        let isAutoTour = false;
+        let autoTourTimer = null;
+
+        function setActiveStageScene(index, speakNow = true) {
+            currentStageIndex = index;
+            const stage = STAGES[index];
+
+            // Mostra solo il gruppo 3D corrispondente
+            stageGroups.forEach((grp, idx) => {
+                if (grp) grp.visible = (idx === index);
+            });
+
+            // Reset animazioni specifiche all'ingresso della scena
+            if (index === 0) triggerBigBangReset();
+            if (index === 4) {
+                oceanEarthState.waterLevel = 0.96;
+                oceanEarthState.isRaining = true;
+            }
+
+            // Transizione fluida della telecamera
+            targetCamPos.set(stage.cameraPos.x, stage.cameraPos.y, stage.cameraPos.z);
+            targetLookAt.set(stage.cameraTarget.x, stage.cameraTarget.y, stage.cameraTarget.z);
+            isCameraTransitioning = true;
+
+            // Aggiorna UI Scheda Didattica
+            const badgeEl = document.getElementById('step-badge');
+            badgeEl.textContent = stage.badge;
+            badgeEl.className = `w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center font-display font-bold text-base sm:text-lg text-white shadow-md bg-gradient-to-br ${stage.badgeBg}`;
+
+            const subEl = document.getElementById('step-subtitle');
+            subEl.textContent = stage.subtitle;
+            subEl.style.color = stage.accentColor;
+
+            document.getElementById('step-title').textContent = stage.title;
+            document.getElementById('step-description').innerHTML = stage.htmlDescription;
+
+            // Aggiorna pulsanti azione interattiva specifici della scena
+            renderSceneActions(index);
+
+            // Aggiorna barra navigazione inferiore
+            updateBottomNav();
+
+            // Chiudi eventuali modal hotspot aperti
+            document.getElementById('hotspot-modal').classList.add('hidden');
+
+            // Ricostruisci etichette 3D fluttuanti
+            buildHotspotsDOM(stage);
+
+            // Avvia narrazione vocale in italiano
+            clearTimeout(autoTourTimer);
+            if (speakNow) {
+                narrator.speak(stage.voiceText, () => {
+                    if (isAutoTour && currentStageIndex < STAGES.length - 1) {
+                        autoTourTimer = setTimeout(() => {
+                            setActiveStageScene(currentStageIndex + 1, true);
+                        }, 1800);
+                    }
+                });
+            }
+        }
+
+        function renderSceneActions(index) {
+            const container = document.getElementById('scene-action-container');
+            container.innerHTML = '';
+
+            if (index === 0) {
+                const btn = createActionPill('💥 Ri-esplodi Big Bang', () => {
+                    triggerBigBangReset();
+                    ambientAudio.playBigBangBoom();
+                });
+                container.appendChild(btn);
+            } else if (index === 2) {
+                const btn = createActionPill('⚡ Velocità Orbite x2', (el) => {
+                    solarSystemState.speedMultiplier = solarSystemState.speedMultiplier === 1 ? 2.8 : 1;
+                    el.textContent = solarSystemState.speedMultiplier > 1 ? '🐢 Orbite Normali' : '⚡ Velocità Orbite x2';
+                });
+                container.appendChild(btn);
+            } else if (index === 4) {
+                const btn = createActionPill('🌧️ Intensifica Piogge', () => {
+                    oceanEarthState.waterLevel = 0.96;
+                    oceanEarthState.isRaining = true;
+                });
+                container.appendChild(btn);
+            }
+        }
+
+        function createActionPill(label, onClick) {
+            const btn = document.createElement('button');
+            btn.setAttribute('data-no-drag', 'true');
+            btn.className = 'px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-amber-200 transition cursor-pointer flex items-center gap-1.5';
+            btn.textContent = label;
+            btn.onclick = () => onClick(btn);
+            return btn;
+        }
+
+        function buildHotspotsDOM(stage) {
+            const layer = document.getElementById('hotspots-layer');
+            layer.innerHTML = '';
+
+            stage.hotspots.forEach(hs => {
+                const el = document.createElement('div');
+                el.className = 'hotspot-3d';
+                el.dataset.hotspotId = hs.id;
+                el.innerHTML = `
+                    <div class="hotspot-badge">
+                        <span class="hotspot-pulse" style="background-color: ${hs.color}; color: ${hs.color};"></span>
+                        <span>${hs.icon} ${hs.label}</span>
+                    </div>
+                `;
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openHotspotDetail(hs);
+                });
+                layer.appendChild(el);
+            });
+        }
+
+        function openHotspotDetail(hs) {
+            const modal = document.getElementById('hotspot-modal');
+            document.getElementById('hotspot-modal-icon').textContent = hs.icon;
+            document.getElementById('hotspot-modal-title').textContent = hs.label;
+            document.getElementById('hotspot-modal-text').textContent = hs.detail;
+            modal.classList.remove('hidden');
+            if (hotspotDragController) {
+                if (!hotspotDragController.hasCustomTransform) {
+                    hotspotDragController.applyDefaultPosition();
+                } else {
+                    hotspotDragController.clampToViewport();
+                }
+            }
+
+            // Leggi ad alta voce anche l'approfondimento cliccato!
+            narrator.speak(`${hs.label}. ${hs.detail}`);
+        }
+
+        function updateHotspots2DPositions() {
+            const stage = STAGES[currentStageIndex];
+            if (!stage) return;
+
+            const layer = document.getElementById('hotspots-layer');
+            const children = layer.children;
+
+            stage.hotspots.forEach((hs, idx) => {
+                const el = children[idx];
+                if (!el) return;
+
+                let worldPos = new THREE.Vector3();
+                if (hs.dynamicTarget === 'earth' && solarSystemState.earthMesh) {
+                    solarSystemState.earthMesh.getWorldPosition(worldPos);
+                    worldPos.y += 1.0;
+                } else if (hs.dynamicTarget === 'saturn' && solarSystemState.saturnMesh) {
+                    solarSystemState.saturnMesh.getWorldPosition(worldPos);
+                    worldPos.y += 1.3;
+                } else if (hs.pos3D) {
+                    worldPos.copy(hs.pos3D);
+                }
+
+                // Proietta coordinate 3D sullo schermo 2D
+                const projected = worldPos.clone().project(camera);
+                const isBehind = projected.z > 1;
+
+                if (isBehind) {
+                    el.style.opacity = '0';
+                    el.style.pointerEvents = 'none';
+                } else {
+                    const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-(projected.y * 0.5) + 0.5) * window.innerHeight;
+                    el.style.left = `${x}px`;
+                    el.style.top = `${y}px`;
+                    el.style.opacity = '1';
+                    el.style.pointerEvents = 'auto';
+                }
+            });
+        }
+
+        function initBottomNav() {
+            const container = document.getElementById('steps-nav-container');
+            container.innerHTML = '';
+
+            STAGES.forEach((stage, idx) => {
+                const btn = document.createElement('button');
+                btn.id = `nav-step-btn-${idx}`;
+                btn.className = 'px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0';
+                btn.innerHTML = `
+                    <span class="w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-display font-bold text-white bg-gradient-to-br ${stage.badgeBg}">${stage.badge}</span>
+                    <span class="hidden md:inline">${stage.shortTitle}</span>
+                `;
+                btn.onclick = () => setActiveStageScene(idx, true);
+                container.appendChild(btn);
+            });
+        }
+
+        function updateBottomNav() {
+            STAGES.forEach((_, idx) => {
+                const btn = document.getElementById(`nav-step-btn-${idx}`);
+                if (!btn) return;
+                if (idx === currentStageIndex) {
+                    btn.className = 'px-3 py-2 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-white/20 text-white border border-white/30 shadow-inner flex items-center gap-1.5 cursor-pointer shrink-0';
+                } else {
+                    btn.className = 'px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0';
+                }
+            });
+
+            document.getElementById('prev-step-btn').disabled = (currentStageIndex === 0);
+            const nextBtn = document.getElementById('next-step-btn');
+            if (currentStageIndex === STAGES.length - 1) {
+                nextBtn.innerHTML = `<span class="hidden sm:inline">Ricomincia</span><span>↺</span>`;
+            } else {
+                nextBtn.innerHTML = `<span class="hidden sm:inline">Avanti</span><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>`;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * LOOP DI ANIMAZIONE 60FPS
+         * ============================================================================
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            // Rotazione lenta del cielo stellato
+            if (starfield) {
+                starfield.rotation.y += delta * 0.012;
+            }
+
+            // Transizione fluida telecamera verso la fase selezionata
+            if (isCameraTransitioning) {
+                camera.position.lerp(targetCamPos, delta * 3.2);
+                controls.target.lerp(targetLookAt, delta * 3.2);
+                if (camera.position.distanceTo(targetCamPos) < 0.08) {
+                    isCameraTransitioning = false;
+                }
+            }
+
+            // Animazione Scena 0: Big Bang
+            if (currentStageIndex === 0) {
+                bigBangState.time += delta;
+                const t = bigBangState.time;
+
+                if (bigBangState.coreMesh) {
+                    const pulse = 1 + Math.sin(elapsed * 6) * 0.12;
+                    bigBangState.coreMesh.scale.setScalar(pulse);
+                }
+
+                // Espansione onde d'urto
+                const waveCycle1 = (t * 0.55) % 1;
+                if (bigBangState.shockwave1) {
+                    const s1 = 0.5 + waveCycle1 * 18;
+                    bigBangState.shockwave1.scale.setScalar(s1);
+                    bigBangState.shockwave1.material.opacity = (1 - waveCycle1) * 0.45;
+                    bigBangState.shockwave1.rotation.y += delta * 0.3;
+                }
+
+                const waveCycle2 = ((t * 0.55) + 0.5) % 1;
+                if (bigBangState.shockwave2) {
+                    const s2 = 0.5 + waveCycle2 * 18;
+                    bigBangState.shockwave2.scale.setScalar(s2);
+                    bigBangState.shockwave2.material.opacity = (1 - waveCycle2) * 0.25;
+                }
+
+                // Espansione particelle cosmiche
+                if (bigBangState.particles) {
+                    const posAttr = bigBangState.particles.geometry.attributes.position;
+                    const arr = posAttr.array;
+                    const vels = bigBangState.velocities;
+                    const damping = Math.max(0.18, 1 - t * 0.14);
+
+                    for (let i = 0; i < vels.length; i++) {
+                        arr[i * 3] += vels[i].vx * delta * damping;
+                        arr[i * 3 + 1] += vels[i].vy * delta * damping;
+                        arr[i * 3 + 2] += vels[i].vz * delta * damping;
+                    }
+                    posAttr.needsUpdate = true;
+                    bigBangState.particles.rotation.y += delta * 0.06;
+                }
+
+                bigBangState.galaxies.forEach(g => {
+                    g.rotation.y += delta * 0.4;
+                });
+            }
+
+            // Animazione Scena 1: Nuvola di Gas e Polveri
+            if (currentStageIndex === 1 && nebulaState.particles) {
+                nebulaState.particles.rotation.y += delta * 0.24;
+                if (nebulaState.sunCore) {
+                    const s = 1 + Math.sin(elapsed * 4) * 0.06;
+                    nebulaState.sunCore.scale.setScalar(s);
+                }
+            }
+
+            // Animazione Scena 2: Sistema Solare
+            if (currentStageIndex === 2) {
+                solarSystemState.planets.forEach(p => {
+                    p.pivot.rotation.y += delta * p.speed * 0.45 * solarSystemState.speedMultiplier;
+                    p.mesh.rotation.y += delta * 0.8;
+                    if (p.moonPivot) {
+                        p.moonPivot.rotation.y += delta * 2.4 * solarSystemState.speedMultiplier;
+                    }
+                });
+            }
+
+            // Animazione Scena 3: La Terra si Raffredda
+            if (currentStageIndex === 3 && coolingEarthState.group) {
+                // Leggera oscillazione per mostrare bene sia la sezione interna che il vulcano
+                coolingEarthState.group.rotation.y = Math.sin(elapsed * 0.35) * 0.35;
+                if (coolingEarthState.lavaGlow) {
+                    coolingEarthState.lavaGlow.intensity = 2.2 + Math.sin(elapsed * 5) * 0.5;
+                }
+                if (coolingEarthState.volcanoParticles) {
+                    const posAttr = coolingEarthState.volcanoParticles.geometry.attributes.position;
+                    const arr = posAttr.array;
+                    for (let i = 0; i < arr.length; i += 3) {
+                        arr[i + 1] += delta * 1.4;
+                        if (arr[i + 1] > 7.2) {
+                            arr[i + 1] = 4.5;
+                        }
+                    }
+                    posAttr.needsUpdate = true;
+                }
+            }
+
+            // Animazione Scena 4: L'Acqua e gli Oceani
+            if (currentStageIndex === 4 && oceanEarthState.group) {
+                oceanEarthState.group.rotation.y += delta * 0.14;
+                if (oceanEarthState.cloudsGroup) {
+                    oceanEarthState.cloudsGroup.rotation.y += delta * 0.12;
+                }
+
+                // Animazione pioggia continua verso la superficie terrestre
+                if (oceanEarthState.rainParticles) {
+                    const posAttr = oceanEarthState.rainParticles.geometry.attributes.position;
+                    const arr = posAttr.array;
+                    const vels = oceanEarthState.rainVelocities;
+
+                    for (let i = 0; i < vels.length; i++) {
+                        let x = arr[i * 3];
+                        let y = arr[i * 3 + 1];
+                        let z = arr[i * 3 + 2];
+                        const dist = Math.sqrt(x * x + y * y + z * z);
+
+                        if (dist > 4.35) {
+                            const factor = (dist - vels[i] * delta) / dist;
+                            arr[i * 3] = x * factor;
+                            arr[i * 3 + 1] = y * factor;
+                            arr[i * 3 + 2] = z * factor;
+                        } else {
+                            // Riporta la goccia tra le nuvole
+                            const resetScale = (5.8 + Math.random() * 0.6) / dist;
+                            arr[i * 3] = x * resetScale;
+                            arr[i * 3 + 1] = y * resetScale;
+                            arr[i * 3 + 2] = z * resetScale;
+                        }
+                    }
+                    posAttr.needsUpdate = true;
+                }
+
+                // Livello degli oceani che sale gradualmente fino a coprire i bacini
+                if (oceanEarthState.oceanSphere && oceanEarthState.waterLevel < 1.012) {
+                    oceanEarthState.waterLevel += delta * 0.012;
+                    oceanEarthState.oceanSphere.scale.setScalar(oceanEarthState.waterLevel);
+                }
+            }
+
+            controls.update();
+            updateHotspots2DPositions();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+
+            // Aggiorna o riallinea i pop-up trascinati/ridimensionati entro i nuovi margini dello schermo
+            if (storyCardDragController) {
+                if (!storyCardDragController.hasCustomTransform) {
+                    storyCardDragController.applyDefaultPosition();
+                } else {
+                    storyCardDragController.clampToViewport();
+                }
+            }
+            if (hotspotDragController && !document.getElementById('hotspot-modal').classList.contains('hidden')) {
+                if (!hotspotDragController.hasCustomTransform) {
+                    hotspotDragController.applyDefaultPosition();
+                } else {
+                    hotspotDragController.clampToViewport();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MOTORE DRAG & RESIZE GPU (translate3d + 4 Angoli + Touch Identifier + Blocco OrbitControls)
+         * ============================================================================
+         */
+        class GpuDraggablePopup {
+            constructor(panelEl, handleEl, options = {}) {
+                this.panel = panelEl;
+                this.handle = handleEl || panelEl;
+                this.getDefaultCoords = options.getDefaultCoords;
+                this.onTransformChange = options.onTransformChange || options.onDragStateChange || null;
+                this.margin = options.margin ?? 8;
+                this.minWidth = options.minWidth ?? 260;
+                this.minHeight = options.minHeight ?? 170;
+
+                this.x = 0;
+                this.y = 0;
+                this.activeTouchId = null;
+                this.isMouseDown = false;
+                this.interactionMode = null; // 'drag' | 'resize'
+                this.resizeCorner = null;    // 'nw' | 'ne' | 'sw' | 'se'
+                this.activeCornerEl = null;
+
+                this.hasCustomPosition = false;
+                this.hasCustomSize = false;
+
+                this.startOffsetX = 0;
+                this.startOffsetY = 0;
+                this.resizeStart = null;
+                this.lastTapTime = 0;
+
+                this.bindEvents();
+            }
+
+            get hasCustomTransform() {
+                return this.hasCustomPosition || this.hasCustomSize;
+            }
+
+            notifyTransformState() {
+                if (this.onTransformChange) {
+                    this.onTransformChange(this.hasCustomTransform);
+                }
+            }
+
+            isInteractiveTarget(target) {
+                if (!target || !(target instanceof Element)) return false;
+                return Boolean(target.closest('button, a, input, select, textarea, [data-no-drag]'));
+            }
+
+            setPosition(rawX, rawY, markAsCustom = false) {
+                const width = this.panel.offsetWidth || this.panel.getBoundingClientRect().width;
+                const height = this.panel.offsetHeight || this.panel.getBoundingClientRect().height;
+
+                const minX = this.margin;
+                const maxX = Math.max(minX, window.innerWidth - width - this.margin);
+                const minY = this.margin;
+                const maxY = Math.max(minY, window.innerHeight - height - this.margin);
+
+                this.x = Math.round(Math.min(Math.max(rawX, minX), maxX));
+                this.y = Math.round(Math.min(Math.max(rawY, minY), maxY));
+
+                this.panel.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+
+                if (markAsCustom && !this.hasCustomPosition) {
+                    this.hasCustomPosition = true;
+                    this.notifyTransformState();
+                }
+            }
+
+            applyDefaultPosition() {
+                if (typeof this.getDefaultCoords === 'function') {
+                    const coords = this.getDefaultCoords(this.panel);
+                    this.setPosition(coords.x, coords.y, false);
+                }
+            }
+
+            clampToViewport() {
+                const maxViewportW = Math.max(this.minWidth, window.innerWidth - this.margin * 2);
+                const maxViewportH = Math.max(this.minHeight, window.innerHeight - this.margin * 2);
+
+                if (this.hasCustomSize) {
+                    const rect = this.panel.getBoundingClientRect();
+                    if (rect.width > maxViewportW) {
+                        this.panel.style.width = `${Math.round(maxViewportW)}px`;
+                        this.panel.style.maxWidth = 'none';
+                    }
+                    if (rect.height > maxViewportH) {
+                        this.panel.style.height = `${Math.round(maxViewportH)}px`;
+                        this.panel.style.maxHeight = 'none';
+                    }
+                }
+
+                this.setPosition(this.x, this.y, false);
+            }
+
+            resetPosition() {
+                this.hasCustomPosition = false;
+                this.hasCustomSize = false;
+                this.interactionMode = null;
+                this.resizeCorner = null;
+                this.activeTouchId = null;
+                this.isMouseDown = false;
+
+                if (this.activeCornerEl) {
+                    this.activeCornerEl.classList.remove('active-corner');
+                    this.activeCornerEl = null;
+                }
+
+                this.panel.classList.remove('is-dragging', 'is-resizing');
+                this.panel.style.width = '';
+                this.panel.style.height = '';
+                this.panel.style.maxWidth = '';
+                this.panel.style.maxHeight = '';
+
+                if (typeof controls !== 'undefined' && controls) {
+                    controls.enabled = true;
+                }
+
+                this.applyDefaultPosition();
+                this.notifyTransformState();
+            }
+
+            startResize(clientX, clientY, cornerEl, event) {
+                const corner = cornerEl.dataset.resizeCorner;
+                if (!corner) return false;
+
+                const rect = this.panel.getBoundingClientRect();
+                this.x = rect.left;
+                this.y = rect.top;
+
+                this.interactionMode = 'resize';
+                this.resizeCorner = corner;
+                this.activeCornerEl = cornerEl;
+                this.activeCornerEl.classList.add('active-corner');
+
+                this.resizeStart = {
+                    clientX,
+                    clientY,
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                    width: rect.width,
+                    height: rect.height
+                };
+
+                this.panel.style.maxWidth = 'none';
+                this.panel.style.maxHeight = 'none';
+                this.panel.classList.add('is-resizing');
+
+                if (typeof controls !== 'undefined' && controls) {
+                    controls.enabled = false;
+                }
+
+                if (event && event.cancelable) event.preventDefault();
+                if (event) event.stopPropagation();
+                return true;
+            }
+
+            updateResize(clientX, clientY, event) {
+                if (this.interactionMode !== 'resize' || !this.resizeStart) return;
+                if (event && event.cancelable) event.preventDefault();
+                if (event) event.stopPropagation();
+
+                const dx = clientX - this.resizeStart.clientX;
+                const dy = clientY - this.resizeStart.clientY;
+                const corner = this.resizeCorner;
+
+                const effMinW = Math.min(this.minWidth, window.innerWidth - this.margin * 2);
+                const effMinH = Math.min(this.minHeight, window.innerHeight - this.margin * 2);
+
+                let newLeft = this.resizeStart.left;
+                let newTop = this.resizeStart.top;
+                let newWidth = this.resizeStart.width;
+                let newHeight = this.resizeStart.height;
+
+                // Gestione asse orizzontale (bordo destro ancorato se si trascina a sinistra)
+                if (corner === 'ne' || corner === 'se') {
+                    const maxW = window.innerWidth - this.margin - this.resizeStart.left;
+                    newWidth = Math.min(Math.max(this.resizeStart.width + dx, effMinW), Math.max(effMinW, maxW));
+                } else if (corner === 'nw' || corner === 'sw') {
+                    const maxW = this.resizeStart.right - this.margin;
+                    newWidth = Math.min(Math.max(this.resizeStart.width - dx, effMinW), Math.max(effMinW, maxW));
+                    newLeft = this.resizeStart.right - newWidth;
+                }
+
+                // Gestione asse verticale (bordo inferiore ancorato se si trascina in alto)
+                if (corner === 'sw' || corner === 'se') {
+                    const maxH = window.innerHeight - this.margin - this.resizeStart.top;
+                    newHeight = Math.min(Math.max(this.resizeStart.height + dy, effMinH), Math.max(effMinH, maxH));
+                } else if (corner === 'nw' || corner === 'ne') {
+                    const maxH = this.resizeStart.bottom - this.margin;
+                    newHeight = Math.min(Math.max(this.resizeStart.height - dy, effMinH), Math.max(effMinH, maxH));
+                    newTop = this.resizeStart.bottom - newHeight;
+                }
+
+                this.x = Math.round(newLeft);
+                this.y = Math.round(newTop);
+
+                this.panel.style.width = `${Math.round(newWidth)}px`;
+                this.panel.style.height = `${Math.round(newHeight)}px`;
+                this.panel.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+
+                if (!this.hasCustomSize) {
+                    this.hasCustomSize = true;
+                    this.notifyTransformState();
+                }
+            }
+
+            startDrag(clientX, clientY, target, event) {
+                if (this.isInteractiveTarget(target)) return false;
+
+                // Doppio tocco o doppio clic sulla maniglia superiore ripristina posizione e dimensioni
+                if (this.handle.contains(target)) {
+                    const now = Date.now();
+                    if (now - this.lastTapTime < 320) {
+                        if (event && event.cancelable) event.preventDefault();
+                        this.resetPosition();
+                        this.lastTapTime = 0;
+                        return false;
+                    }
+                    this.lastTapTime = now;
+                }
+
+                // Sincronizza con l'attuale posizione visiva reale prima di calcolare l'offset
+                const rect = this.panel.getBoundingClientRect();
+                this.x = rect.left;
+                this.y = rect.top;
+                this.startOffsetX = clientX - this.x;
+                this.startOffsetY = clientY - this.y;
+                this.interactionMode = 'drag';
+
+                this.panel.classList.add('is-dragging');
+                if (typeof controls !== 'undefined' && controls) {
+                    controls.enabled = false;
+                }
+
+                if (event && event.cancelable) event.preventDefault();
+                if (event) event.stopPropagation();
+                return true;
+            }
+
+            updateDrag(clientX, clientY, event) {
+                if (this.interactionMode !== 'drag') return;
+                if (event && event.cancelable) event.preventDefault();
+                if (event) event.stopPropagation();
+
+                const nextX = clientX - this.startOffsetX;
+                const nextY = clientY - this.startOffsetY;
+                this.setPosition(nextX, nextY, true);
+            }
+
+            stopInteraction() {
+                if (!this.interactionMode && this.activeTouchId === null && !this.isMouseDown) return;
+                this.interactionMode = null;
+                this.resizeCorner = null;
+                this.resizeStart = null;
+                this.activeTouchId = null;
+                this.isMouseDown = false;
+
+                if (this.activeCornerEl) {
+                    this.activeCornerEl.classList.remove('active-corner');
+                    this.activeCornerEl = null;
+                }
+
+                this.panel.classList.remove('is-dragging', 'is-resizing');
+                if (typeof controls !== 'undefined' && controls) {
+                    controls.enabled = true;
+                }
+            }
+
+            bindEvents() {
+                // 1. TOUCH EVENTS (traccia lo specifico touch.identifier per drag o resize da angolo)
+                this.panel.addEventListener('touchstart', (e) => {
+                    e.stopPropagation();
+                    if (this.activeTouchId !== null || e.changedTouches.length === 0) return;
+
+                    const touch = e.changedTouches[0];
+                    const cornerEl = e.target instanceof Element ? e.target.closest('.resize-corner') : null;
+
+                    if (cornerEl) {
+                        if (this.startResize(touch.clientX, touch.clientY, cornerEl, e)) {
+                            this.activeTouchId = touch.identifier;
+                        }
+                        return;
+                    }
+
+                    if (this.startDrag(touch.clientX, touch.clientY, e.target, e)) {
+                        this.activeTouchId = touch.identifier;
+                    }
+                }, { passive: false });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (this.activeTouchId === null) return;
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const touch = e.changedTouches[i];
+                        if (touch.identifier === this.activeTouchId) {
+                            if (this.interactionMode === 'resize') {
+                                this.updateResize(touch.clientX, touch.clientY, e);
+                            } else if (this.interactionMode === 'drag') {
+                                this.updateDrag(touch.clientX, touch.clientY, e);
+                            }
+                            break;
+                        }
+                    }
+                }, { passive: false });
+
+                const handleTouchEnd = (e) => {
+                    if (this.activeTouchId === null) return;
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        if (e.changedTouches[i].identifier === this.activeTouchId) {
+                            this.stopInteraction();
+                            break;
+                        }
+                    }
+                };
+                window.addEventListener('touchend', handleTouchEnd, { passive: true });
+                window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+                // 2. MOUSE EVENTS (Desktop & Trackpad)
+                this.panel.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                    if (e.button !== 0) return;
+
+                    const cornerEl = e.target instanceof Element ? e.target.closest('.resize-corner') : null;
+                    if (cornerEl) {
+                        if (this.startResize(e.clientX, e.clientY, cornerEl, e)) {
+                            this.isMouseDown = true;
+                        }
+                        return;
+                    }
+
+                    if (this.startDrag(e.clientX, e.clientY, e.target, e)) {
+                        this.isMouseDown = true;
+                    }
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!this.isMouseDown) return;
+                    if (this.interactionMode === 'resize') {
+                        this.updateResize(e.clientX, e.clientY, e);
+                    } else if (this.interactionMode === 'drag') {
+                        this.updateDrag(e.clientX, e.clientY, e);
+                    }
+                });
+
+                window.addEventListener('mouseup', () => {
+                    if (this.isMouseDown) {
+                        this.stopInteraction();
+                    }
+                });
+            }
+        }
+
+        let storyCardDragController = null;
+        let hotspotDragController = null;
+
+        /**
+         * ============================================================================
+         * COLLEGAMENTO EVENTI UI E INIZIALIZZAZIONE
+         * ============================================================================
+         */
+        window.onload = function () {
+            initThreeJS();
+            initBottomNav();
+            updateBottomNav();
+
+            // Calcola l'altezza della barra inferiore per posizionare il pop-up centrato sopra di essa
+            const getBottomBarOffset = () => {
+                const navEl = document.getElementById('bottom-nav');
+                return (navEl && navEl.offsetHeight > 0) ? navEl.offsetHeight + 16 : 84;
+            };
+
+            // Inizializza trascinamento & ridimensionamento GPU (translate3d) per #story-card
+            const resetCardPosBtn = document.getElementById('reset-card-pos-btn');
+            storyCardDragController = new GpuDraggablePopup(
+                document.getElementById('story-card'),
+                document.getElementById('story-card-handle'),
+                {
+                    margin: 8,
+                    minWidth: 270,
+                    minHeight: 190,
+                    getDefaultCoords: (el) => {
+                        const w = el.offsetWidth || Math.min(window.innerWidth - 24, 440);
+                        const h = el.offsetHeight || 240;
+                        return {
+                            x: (window.innerWidth - w) / 2,
+                            y: window.innerHeight - h - getBottomBarOffset()
+                        };
+                    },
+                    onTransformChange: (isModified) => {
+                        resetCardPosBtn.classList.toggle('hidden', !isModified);
+                    }
+                }
+            );
+
+            resetCardPosBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                storyCardDragController.resetPosition();
+            });
+
+            // Inizializza trascinamento & ridimensionamento GPU (translate3d) per #hotspot-modal
+            hotspotDragController = new GpuDraggablePopup(
+                document.getElementById('hotspot-modal'),
+                document.getElementById('hotspot-drag-handle'),
+                {
+                    margin: 8,
+                    minWidth: 250,
+                    minHeight: 160,
+                    getDefaultCoords: (el) => {
+                        const w = el.offsetWidth || Math.min(window.innerWidth - 32, 330);
+                        return {
+                            x: (window.innerWidth - w) / 2,
+                            y: 80
+                        };
+                    }
+                }
+            );
+
+            // Listener stato voce narrante
+            narrator.onStateChange = ({ playing, statusText, engineLabel }) => {
+                const waveEl = document.getElementById('voice-wave-container');
+                const playIcon = document.getElementById('play-icon');
+                const pauseIcon = document.getElementById('pause-icon');
+
+                if (playing) {
+                    waveEl.classList.add('speaking');
+                    playIcon.classList.add('hidden');
+                    pauseIcon.classList.remove('hidden');
+                } else {
+                    waveEl.classList.remove('speaking');
+                    playIcon.classList.remove('hidden');
+                    pauseIcon.classList.add('hidden');
+                }
+
+                if (statusText) document.getElementById('voice-status-text').textContent = statusText;
+                if (engineLabel) document.getElementById('voice-engine-badge').textContent = engineLabel;
+            };
+
+            // Avvio esperienza dalla schermata iniziale
+            document.getElementById('start-experience-btn').addEventListener('click', () => {
+                const overlay = document.getElementById('welcome-overlay');
+                overlay.style.opacity = '0';
+                overlay.style.pointerEvents = 'none';
+                setTimeout(() => overlay.remove(), 700);
+
+                // Mostra con transizione fluida l'header, la barra delle 5 fasi e le etichette 3D
+                const mainHeader = document.getElementById('main-header');
+                const bottomNav = document.getElementById('bottom-nav');
+                const hotspotsLayer = document.getElementById('hotspots-layer');
+
+                if (mainHeader) {
+                    mainHeader.classList.remove('opacity-0', 'invisible');
+                    mainHeader.firstElementChild?.classList.add('pointer-events-auto');
+                    mainHeader.lastElementChild?.classList.add('pointer-events-auto');
+                }
+                if (bottomNav) {
+                    bottomNav.classList.remove('opacity-0', 'invisible');
+                    bottomNav.firstElementChild?.classList.add('pointer-events-auto');
+                }
+                if (hotspotsLayer) {
+                    hotspotsLayer.classList.remove('opacity-0');
+                }
+
+                // Rendi visibile #story-card, calcola posizione e dimensioni reali e avvia l'animazione d'ingresso
+                const storyCard = document.getElementById('story-card');
+                storyCard.classList.remove('hidden');
+
+                // Imposta i contenuti della prima tappa prima di misurare l'altezza esatta del pop-up
+                ambientAudio.start();
+                ambientAudio.playBigBangBoom();
+                setActiveStageScene(0, true);
+
+                requestAnimationFrame(() => {
+                    if (storyCardDragController) {
+                        storyCardDragController.applyDefaultPosition();
+                    }
+                    storyCard.classList.remove('opacity-0');
+                    storyCard.classList.add('drag-hint-glow');
+                    setTimeout(() => storyCard.classList.remove('drag-hint-glow'), 3500);
+                });
+            });
+
+            // Controlli audio voce narrante
+            document.getElementById('voice-play-btn').addEventListener('click', () => {
+                if (narrator.isMuted) {
+                    narrator.setMuted(false);
+                    document.getElementById('vol-on-icon').classList.remove('hidden');
+                    document.getElementById('vol-off-icon').classList.add('hidden');
+                }
+                if (narrator.currentAudio || (window.speechSynthesis && window.speechSynthesis.speaking)) {
+                    narrator.togglePause();
+                } else {
+                    narrator.speak(STAGES[currentStageIndex].voiceText);
+                }
+            });
+
+            document.getElementById('voice-replay-btn').addEventListener('click', () => {
+                if (narrator.isMuted) {
+                    narrator.setMuted(false);
+                    document.getElementById('vol-on-icon').classList.remove('hidden');
+                    document.getElementById('vol-off-icon').classList.add('hidden');
+                }
+                narrator.speak(STAGES[currentStageIndex].voiceText);
+            });
+
+            document.getElementById('voice-mute-btn').addEventListener('click', () => {
+                const nextMute = !narrator.isMuted;
+                narrator.setMuted(nextMute);
+                document.getElementById('vol-on-icon').classList.toggle('hidden', nextMute);
+                document.getElementById('vol-off-icon').classList.toggle('hidden', !nextMute);
+                if (!nextMute) {
+                    narrator.speak(STAGES[currentStageIndex].voiceText);
+                }
+            });
+
+            // Controlli Tour Automatico, Atmosfera Sonora e Reset Camera
+            document.getElementById('auto-tour-btn').addEventListener('click', () => {
+                isAutoTour = !isAutoTour;
+                const dot = document.getElementById('auto-tour-dot');
+                dot.className = isAutoTour
+                    ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] transition-colors'
+                    : 'w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors';
+
+                if (isAutoTour && !narrator.isPlaying) {
+                    narrator.speak(STAGES[currentStageIndex].voiceText, () => {
+                        if (isAutoTour && currentStageIndex < STAGES.length - 1) {
+                            autoTourTimer = setTimeout(() => {
+                                setActiveStageScene(currentStageIndex + 1, true);
+                            }, 1800);
+                        }
+                    });
+                } else if (!isAutoTour) {
+                    clearTimeout(autoTourTimer);
+                }
+            });
+
+            document.getElementById('ambient-sound-btn').addEventListener('click', () => {
+                const active = ambientAudio.toggle();
+                document.getElementById('ambient-icon-on').classList.toggle('hidden', !active);
+                document.getElementById('ambient-icon-off').classList.toggle('hidden', active);
+            });
+
+            document.getElementById('reset-camera-btn').addEventListener('click', () => {
+                const stage = STAGES[currentStageIndex];
+                targetCamPos.set(stage.cameraPos.x, stage.cameraPos.y, stage.cameraPos.z);
+                targetLookAt.set(stage.cameraTarget.x, stage.cameraTarget.y, stage.cameraTarget.z);
+                isCameraTransitioning = true;
+            });
+
+            // Comprimi / Espandi scheda informativa
+            let isCardMinimized = false;
+            document.getElementById('toggle-card-btn').addEventListener('click', () => {
+                isCardMinimized = !isCardMinimized;
+                const body = document.getElementById('info-card-body');
+                const chevron = document.getElementById('chevron-icon');
+                body.classList.toggle('hidden', isCardMinimized);
+                chevron.style.transform = isCardMinimized ? 'rotate(180deg)' : 'rotate(0deg)';
+                if (storyCardDragController) {
+                    if (!storyCardDragController.hasCustomTransform) {
+                        storyCardDragController.applyDefaultPosition();
+                    } else {
+                        storyCardDragController.clampToViewport();
+                    }
+                }
+            });
+
+            // Chiudi dettaglio hotspot 3D
+            document.getElementById('close-hotspot-modal').addEventListener('click', () => {
+                document.getElementById('hotspot-modal').classList.add('hidden');
+            });
+
+            // Pulsanti Avanti / Indietro tra le 5 fasi
+            document.getElementById('prev-step-btn').addEventListener('click', () => {
+                if (currentStageIndex > 0) {
+                    setActiveStageScene(currentStageIndex - 1, true);
+                }
+            });
+
+            document.getElementById('next-step-btn').addEventListener('click', () => {
+                const nextIdx = currentStageIndex < STAGES.length - 1 ? currentStageIndex + 1 : 0;
+                setActiveStageScene(nextIdx, true);
+            });
+
+            // Navigazione da tastiera (Frecce Destra/Sinistra)
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' && currentStageIndex < STAGES.length - 1) {
+                    setActiveStageScene(currentStageIndex + 1, true);
+                } else if (e.key === 'ArrowLeft' && currentStageIndex > 0) {
+                    setActiveStageScene(currentStageIndex - 1, true);
+                }
+            });
+
+            // Avvia il loop di rendering
+            animate();
+        };
+    </script>
+</body>
+</html>
